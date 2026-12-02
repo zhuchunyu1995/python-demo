@@ -1,10 +1,9 @@
 import asyncio
 import os
-import subprocess
-import sys
 import time
-from contextlib import contextmanager
+import subprocess
 from pathlib import Path
+from contextlib import contextmanager
 
 # ─── 必须在任何 app 导入之前设置环境变量 ───
 from dotenv import load_dotenv
@@ -15,8 +14,8 @@ from app.core.config import DBSettings
 
 db_settings = DBSettings()
 
-import psycopg2
 import pytest
+import psycopg2
 
 TEST_SERVER_PORT = "18000"
 
@@ -49,8 +48,10 @@ def _start_server():
     _log_file = open(tmp_dir / "test_server.log", "w")
     _server_process = subprocess.Popen(
         [
-            sys.executable,
-            "-m",
+            "uv",
+            "run",
+            "--package",
+            "web-service",
             "fastapi",
             "dev",
             "apps/web-service/app/main.py",
@@ -145,6 +146,31 @@ async def async_client():
         yield client
 
 
+REGISTER_URL = "/api/auth/register"
+LOGIN_URL = "/api/auth/login"
+
+
+async def _register_and_login(client) -> str:
+    await client.post(
+        REGISTER_URL,
+        json={"username": "e2etestuser", "password": "test123456"},
+    )
+    resp = await client.post(
+        LOGIN_URL,
+        json={"username": "e2etestuser", "password": "test123456"},
+    )
+    return resp.json()["data"]["access_token"]
+
+
+@pytest.fixture
+async def auth_headers(async_client):
+    token = await _register_and_login(async_client)
+    return {"Authorization": f"Bearer {token}"}
+
+
+_SKIP_CLEANUP_TABLES = {"settinggroup", "setting"}
+
+
 @pytest.fixture(autouse=True)
 async def cleanup_db(async_client):
     yield
@@ -161,6 +187,8 @@ async def cleanup_db(async_client):
 
     async with engine.begin() as conn:
         for table in reversed(Base.metadata.sorted_tables):
+            if table.name in _SKIP_CLEANUP_TABLES:
+                continue
             await conn.execute(
                 text(f'TRUNCATE TABLE "{table.name}" RESTART IDENTITY CASCADE')
             )

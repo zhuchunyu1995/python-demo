@@ -1,10 +1,11 @@
-from sqlalchemy import exc as sa_exc, select
+from sqlalchemy import exc as sa_exc
+from sqlalchemy import select
 
+from app.exception.database import DatabaseException
 from app.model.product import Product
 from app.model.sku import Sku
 from app.schema.sku import SkuCreate, SkuResponse, SkuUpdate
 from app.service.base import BaseService
-from app.exception.database import DatabaseException
 
 
 class SkuService(BaseService):
@@ -32,6 +33,7 @@ class SkuService(BaseService):
                 original_exception=e,
             ) from e
         await self.db.refresh(sku)
+
         return SkuResponse.model_validate(sku)
 
     async def get_sku(self, sku_id: int) -> SkuResponse | None:
@@ -68,6 +70,7 @@ class SkuService(BaseService):
                 original_exception=e,
             ) from e
         await self.db.refresh(sku)
+
         return SkuResponse.model_validate(sku)
 
     async def delete_sku(self, sku_id: int) -> bool:
